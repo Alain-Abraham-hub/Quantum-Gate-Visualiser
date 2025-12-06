@@ -1,46 +1,43 @@
 import React from "react";
 
 const gates = [
-  { id: "H", label: "H", cls: "h" },
-  { id: "X", label: "X", cls: "x" },
-  { id: "Z", label: "Z", cls: "z" },
-  { id: "CNOT", label: "CNOT", cls: "cnot" },
-  { id: "RX", label: "RX", cls: "x" },
+  { id: "H", label: "H" },
+  { id: "X", label: "X" },
+  { id: "Z", label: "Z" },
+  { id: "CNOT", label: "CNOT" },
+  { id: "RX", label: "RX" },
 ];
 
-export default function GatePalette() {
-  function onDragStart(e: React.DragEvent, gateId: string) {
-    e.dataTransfer.setData("application/gate", gateId);
-    e.dataTransfer.effectAllowed = "copy";
+type GatePaletteProps = {};
+
+export default function GatePalette({}: GatePaletteProps) {
+  // Called when dragging starts
+  function onDragStart(e: React.DragEvent<HTMLDivElement>, gateId: string) {
+    e.dataTransfer.setData("gate", gateId);
+    console.log("Dragging gate:", gateId); // Debug
   }
 
   return (
-    <div>
-      <h3>Gates</h3>
-      <div className="small">Drag a gate onto the grid</div>
-
-      <div style={{ marginTop: 8 }}>
-        {gates.map((g) => (
-          <div
-            key={g.id}
-            draggable
-            onDragStart={(e) => onDragStart(e, g.id)}
-            className={`gate ${g.cls}`}
-          >
-            {g.label}
-          </div>
-        ))}
-      </div>
-
-      <div style={{ marginTop: 10 }} className="small">
-        Notes:
-        <ul>
-          <li className="small">
-            Drop CNOT on control qubit cell; it will place the target on the next qubit.
-          </li>
-          <li className="small">RX defaults to θ = π/2.</li>
-        </ul>
-      </div>
+    <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+      {gates.map((gate) => (
+        <div
+          key={gate.id}
+          draggable
+          onDragStart={(e) => onDragStart(e, gate.id)}
+          style={{
+            padding: "8px 12px",
+            border: "1px solid black",
+            borderRadius: "4px",
+            cursor: "grab",
+            backgroundColor: "#f0f0f0",
+            userSelect: "none",
+            textAlign: "center",
+            width: "50px",
+          }}
+        >
+          {gate.label}
+        </div>
+      ))}
     </div>
   );
 }

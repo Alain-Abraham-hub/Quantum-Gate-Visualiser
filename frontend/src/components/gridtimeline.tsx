@@ -2,48 +2,63 @@ import React from "react";
 
 export type GateCell = {
   gate?: string | null;
-  params?: any;
 };
 
-type Props = {
+type GridTimelineProps = {
   nQubits: number;
   nCols: number;
   grid: GateCell[][];
-  setGrid: (grid: GateCell[][]) => void;
+  setGrid: (g: GateCell[][]) => void;
 };
 
-export default function GridTimeline({ nQubits, nCols, grid, setGrid }: Props) {
-  // Drag-and-drop handlers
-  const allowDrop = (e: React.DragEvent<HTMLDivElement>) => {
+export default function GridTimeline({
+  nQubits,
+  nCols,
+  grid,
+  setGrid,
+}: GridTimelineProps) {
+  // Must call preventDefault to allow drop
+  function allowDrop(e: React.DragEvent<HTMLDivElement>) {
     e.preventDefault();
-  };
+  }
 
-  const onDrop = (row: number, col: number, e: React.DragEvent<HTMLDivElement>) => {
+  function handleDrop(e: React.DragEvent<HTMLDivElement>, row: number, col: number) {
     e.preventDefault();
     const gate = e.dataTransfer.getData("gate");
+    if (!gate) return;
+
+    console.log(`Dropped gate ${gate} at row ${row}, col ${col}`); // Debug
+
+    // Create a new grid copy to update state
     const newGrid = grid.map((r, rIdx) =>
-      r.map((c, cIdx) => (rIdx === row && cIdx === col ? { gate } : c))
+      r.map((cell, cIdx) => {
+        if (rIdx === row && cIdx === col) return { gate };
+        return cell;
+      })
     );
+
     setGrid(newGrid);
-  };
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div>
       {grid.map((row, rowIndex) => (
-        <div key={rowIndex} style={{ display: "flex", gap: 4 }}>
+        <div key={rowIndex} style={{ display: "flex", gap: "5px", marginBottom: "5px" }}>
           {row.map((cell, colIndex) => (
             <div
               key={colIndex}
               onDragOver={allowDrop}
-              onDrop={(e) => onDrop(rowIndex, colIndex, e)}
+              onDrop={(e) => handleDrop(e, rowIndex, colIndex)}
               style={{
-                width: 60,
-                height: 40,
-                border: "1px solid #999",
+                width: "60px",
+                height: "40px",
+                border: "1px solid black",
                 display: "flex",
-                justifyContent: "center",
                 alignItems: "center",
-                backgroundColor: cell.gate ? "#b3e5fc" : "#fff",
+                justifyContent: "center",
+                backgroundColor: cell.gate ? "#d1e7dd" : "#fff",
+                fontWeight: "bold",
+                userSelect: "none",
                 cursor: "pointer",
               }}
             >

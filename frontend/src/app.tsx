@@ -9,34 +9,59 @@ export default function App() {
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState<any>(null);
   const [backendUrl, setBackendUrl] = useState<string>("http://localhost:8000");
+  const [backendReachable, setBackendReachable] = useState<boolean>(true);
 
+  // Initialize grid when qubits or columns change
   useEffect(() => {
-    // initialize grid
     const g = Array.from({ length: nQubits }).map(() =>
       Array.from({ length: nCols }).map(() => ({ gate: null }))
     );
     setGrid(g);
   }, [nQubits, nCols]);
 
+  // Check backend availability
+  useEffect(() => {
+    const checkBackend = async () => {
+      try {
+        const res = await fetch(`${backendUrl}/docs`);
+        setBackendReachable(res.ok);
+      } catch {
+        setBackendReachable(false);
+      }
+    };
+    checkBackend();
+  }, [backendUrl]);
+
+  // Run simulation
   async function onDone() {
+    if (!backendReachable) {
+      setOutput({ error: "Backend not reachable. Check URL or start backend." });
+      return;
+    }
+
     setRunning(true);
     setOutput(null);
 
     const payload = {
       n_qubits: nQubits,
       n_cols: nCols,
-      grid: grid
+      grid,
     };
 
     try {
       const res = await fetch(`${backendUrl}/simulate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload)
+        body: JSON.stringify(payload),
       });
+
+      if (!res.ok) {
+        throw new Error(`Server responded with status ${res.status}`);
+      }
+
       const data = await res.json();
       setOutput(data);
-    } catch (err) {
+    } catch (err: any) {
       setOutput({ error: String(err) });
     } finally {
       setRunning(false);
@@ -67,10 +92,19 @@ export default function App() {
           />
           <div style={{ marginTop: 12 }}>
             <div className="small">Backend URL</div>
-            <input value={backendUrl} onChange={(e) => setBackendUrl(e.target.value)} style={{ width: "100%" }} />
+            <input
+              value={backendUrl}
+              onChange={(e) => setBackendUrl(e.target.value)}
+              style={{ width: "100%" }}
+            />
           </div>
+          {!backendReachable && (
+            <div style={{ color: "red", marginTop: 8 }}>
+              ⚠ Backend not reachable! Make sure backend is running at this URL.
+            </div>
+          )}
           <div style={{ marginTop: 12 }}>
-            <button className="btn primary" onClick={onDone} disabled={running}>
+            <button className="btn primary" onClick={onDone} disabled={running || !backendReachable}>
               {running ? "Running..." : "Done (simulate)"}
             </button>
           </div>
@@ -92,7 +126,7 @@ export default function App() {
           {output ? (
             <>
               {output.error ? (
-                <div className="output">Error: {String(output.error)}</div>
+                <div className="output" style={{ color: "red" }}>Error: {String(output.error)}</div>
               ) : (
                 <>
                   <div className="small">Circuit (text):</div>
@@ -103,6 +137,9 @@ export default function App() {
 
                   <div style={{ marginTop: 12 }} className="small">Probabilities:</div>
                   <div className="output">{JSON.stringify(output.probabilities, null, 2)}</div>
+
+                  <div style={{ marginTop: 12 }} className="small">Bloch vectors:</div>
+                  <div className="output">{JSON.stringify(output.bloch_vectors, null, 2)}</div>
                 </>
               )}
             </>
