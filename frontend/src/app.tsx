@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import GatePalette from "./components/GatePalette";
 import GridTimeline, { GateCell } from "./components/gridtimeline";
+import BlochSphere from "./components/BlochSphere";
 
 export default function App() {
   const [nQubits, setNQubits] = useState<number>(2);
@@ -95,6 +96,24 @@ export default function App() {
     }
   }
 
+  function formatStatevector(sv: any[]) {
+    return sv.map((amp, idx) => {
+      const real = amp[0] || 0;
+      const imag = amp[1] || 0;
+      
+      // Format complex number
+      let complexStr = '';
+      if (Math.abs(real) > 1e-10) complexStr += real.toFixed(4);
+      if (Math.abs(imag) > 1e-10) {
+        complexStr += (imag >= 0 ? '+' : '') + imag.toFixed(4) + 'i';
+      }
+      if (!complexStr) complexStr = '0';
+      
+      const binary = idx.toString(2).padStart(nQubits, '0');
+      return `|${binary}⟩: ${complexStr}`;
+    }).join('\n');
+  }
+
   return (
     <div className="shell">
       <header className="topbar">
@@ -155,6 +174,9 @@ export default function App() {
             <button className="btn danger full" onClick={undo} disabled={!history.length}>
               Undo
             </button>
+            <button className="btn info full" onClick={() => setOutput(null)} disabled={!output}>
+              Clear Results
+            </button>
           </div>
         </section>
 
@@ -175,22 +197,34 @@ export default function App() {
             output.error ? (
               <div className="output error">Error: {String(output.error)}</div>
             ) : (
-              <div className="output-grid center">
-                <div>
-                  <div className="muted">Circuit (text)</div>
+              <div className="output-stack">
+                <div className="output-section">
+                  <div className="output-section-header">Circuit (text)</div>
                   <pre className="output code">{output.circuit_text}</pre>
                 </div>
-                <div>
-                  <div className="muted">Statevector [real, imag]</div>
-                  <pre className="output code">{JSON.stringify(output.statevector, null, 2)}</pre>
+                <div className="output-section">
+                  <div className="output-section-header">Statevector</div>
+                  <pre className="output code">{formatStatevector(output.statevector)}</pre>
                 </div>
-                <div>
-                  <div className="muted">Probabilities</div>
-                  <pre className="output code">{JSON.stringify(output.probabilities, null, 2)}</pre>
+                <div className="output-section">
+                  <div className="output-section-header">Probabilities</div>
+                  <pre className="output code">{Object.entries(output.probabilities)
+                    .map(([state, prob]: any) => `|${state}⟩: ${(prob * 100).toFixed(2)}%`)
+                    .join('\n')}</pre>
                 </div>
-                <div>
-                  <div className="muted">Bloch vectors</div>
-                  <pre className="output code">{JSON.stringify(output.bloch_vectors, null, 2)}</pre>
+                <div className="output-section">
+                  <div className="output-section-header">Bloch Spheres</div>
+                  <div className="bloch-spheres-grid">
+                    {output.bloch_vectors.map((bv: any) => (
+                      <BlochSphere
+                        key={bv.qubit}
+                        qubit={bv.qubit}
+                        x={bv.x}
+                        y={bv.y}
+                        z={bv.z}
+                      />
+                    ))}
+                  </div>
                 </div>
               </div>
             )
