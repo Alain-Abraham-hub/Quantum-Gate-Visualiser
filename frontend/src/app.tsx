@@ -1,11 +1,13 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import GatePalette from "./components/GatePalette";
 import GridTimeline, { GateCell } from "./components/gridtimeline";
 
 export default function App() {
   const [nQubits, setNQubits] = useState<number>(2);
-  const [nCols, setNCols] = useState<number>(8);
+  const [nCols, setNCols] = useState<number>(4);
   const [grid, setGrid] = useState<GateCell[][]>([]);
+  const [history, setHistory] = useState<GateCell[][][]>([]);
+  const [backendPort, setBackendPort] = useState<string>("8000");
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState<any>(null);
   const [backendUrl, setBackendUrl] = useState<string>("http://localhost:8000");
@@ -17,6 +19,7 @@ export default function App() {
       Array.from({ length: nCols }).map(() => ({ gate: null }))
     );
     setGrid(g);
+    setHistory([]);
   }, [nQubits, nCols]);
 
   // Check backend availability
@@ -31,6 +34,30 @@ export default function App() {
     };
     checkBackend();
   }, [backendUrl]);
+
+  const statusText = useMemo(
+    () => (backendReachable ? "Backend reachable" : "Backend offline"),
+    [backendReachable]
+  );
+
+  const updateGrid = (next: GateCell[][]) => {
+    setHistory((h) => [...h.slice(-19), grid]);
+    setGrid(next);
+  };
+
+  const undo = () => {
+    setHistory((h) => {
+      if (!h.length) return h;
+      const prev = h[h.length - 1];
+      setGrid(prev);
+      return h.slice(0, -1);
+    });
+  };
+
+  const handlePortChange = (port: string) => {
+    setBackendPort(port);
+    setBackendUrl(`http://localhost:${port}`);
+  };
 
   // Run simulation
   async function onDone() {
@@ -69,84 +96,118 @@ export default function App() {
   }
 
   return (
-    <div className="app">
-      <div className="sidebar">
-        <GatePalette />
-        <div style={{ marginTop: 16 }}>
-          <h3>Settings</h3>
-          <div className="small">Number of qubits</div>
-          <input
-            type="number"
-            min={1}
-            max={8}
-            value={nQubits}
-            onChange={(e) => setNQubits(Number(e.target.value))}
-          />
-          <div className="small" style={{ marginTop: 8 }}>Number of time columns</div>
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={nCols}
-            onChange={(e) => setNCols(Number(e.target.value))}
-          />
-          <div style={{ marginTop: 12 }}>
-            <div className="small">Backend URL</div>
-            <input
-              value={backendUrl}
-              onChange={(e) => setBackendUrl(e.target.value)}
-              style={{ width: "100%" }}
-            />
+    <div className="shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="logo">QGV</span>
+          <div>
+            <div className="title">Quantum Gate Visualiser</div>
+            <div className="subtitle">Drag gates, build circuits, run simulation</div>
           </div>
-          {!backendReachable && (
-            <div style={{ color: "red", marginTop: 8 }}>
-              ⚠ Backend not reachable! Make sure backend is running at this URL.
+        </div>
+        <div className="status-pill" data-online={backendReachable}>
+          <span className="dot" />
+          {statusText}
+        </div>
+      </header>
+
+      <div className="three-col">
+        <section className="panel control-panel">
+          <div className="panel-header">
+            <div className="title-sm">Controls</div>
+          </div>
+
+          <div className="settings">
+            <div className="setting">
+              <label>Qubits</label>
+              <input
+                type="number"
+                min={1}
+                max={8}
+                value={nQubits}
+                onChange={(e) => setNQubits(Number(e.target.value))}
+              />
             </div>
-          )}
-          <div style={{ marginTop: 12 }}>
-            <button className="btn primary" onClick={onDone} disabled={running || !backendReachable}>
-              {running ? "Running..." : "Done (simulate)"}
+            <div className="setting">
+              <label>Timeline cols</label>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={nCols}
+                onChange={(e) => setNCols(Number(e.target.value))}
+              />
+            </div>
+            <div className="setting">
+              <label>Backend port</label>
+              <input
+                value={backendPort}
+                onChange={(e) => handlePortChange(e.target.value)}
+              />
+              <div className="muted" style={{ marginTop: 4 }}>{backendUrl}</div>
+              {!backendReachable && (
+                <div className="alert">Backend not reachable. Start the API or update the port.</div>
+              )}
+            </div>
+            <button className="btn success full" onClick={onDone} disabled={running || !backendReachable}>
+              {running ? "Running..." : "Done"}
+            </button>
+            <button className="btn danger full" onClick={undo} disabled={!history.length}>
+              Undo
             </button>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <div className="main">
-        <div className="controls">
-          <div>
-            <strong>Quantum Gate Visualizer</strong>
-            <div className="small">Quirk-style grid — drag gates from left → drop onto the grid</div>
+        <section className="panel center-panel">
+          <div className="panel-header">
+            <div>
+              <div className="title-sm">Timeline Grid</div>
+              <div className="muted">Drop gates into cells; double-click to clear.</div>
+            </div>
+            <div className="badge">{nQubits} qubits × {nCols} cols</div>
           </div>
-        </div>
+          <GridTimeline nQubits={nQubits} nCols={nCols} grid={grid} setGrid={updateGrid} />
 
-        <GridTimeline nQubits={nQubits} nCols={nCols} grid={grid} setGrid={setGrid} />
-
-        <div style={{ marginTop: 20 }}>
-          <h3>Output</h3>
+          <div className="panel-header" style={{ marginTop: 16 }}>
+            <div className="title-sm">Results</div>
+          </div>
           {output ? (
-            <>
-              {output.error ? (
-                <div className="output" style={{ color: "red" }}>Error: {String(output.error)}</div>
-              ) : (
-                <>
-                  <div className="small">Circuit (text):</div>
-                  <div className="output">{output.circuit_text}</div>
-
-                  <div style={{ marginTop: 12 }} className="small">Statevector (amplitudes [real, imag]):</div>
-                  <div className="output">{JSON.stringify(output.statevector, null, 2)}</div>
-
-                  <div style={{ marginTop: 12 }} className="small">Probabilities:</div>
-                  <div className="output">{JSON.stringify(output.probabilities, null, 2)}</div>
-
-                  <div style={{ marginTop: 12 }} className="small">Bloch vectors:</div>
-                  <div className="output">{JSON.stringify(output.bloch_vectors, null, 2)}</div>
-                </>
-              )}
-            </>
+            output.error ? (
+              <div className="output error">Error: {String(output.error)}</div>
+            ) : (
+              <div className="output-grid center">
+                <div>
+                  <div className="muted">Circuit (text)</div>
+                  <pre className="output code">{output.circuit_text}</pre>
+                </div>
+                <div>
+                  <div className="muted">Statevector [real, imag]</div>
+                  <pre className="output code">{JSON.stringify(output.statevector, null, 2)}</pre>
+                </div>
+                <div>
+                  <div className="muted">Probabilities</div>
+                  <pre className="output code">{JSON.stringify(output.probabilities, null, 2)}</pre>
+                </div>
+                <div>
+                  <div className="muted">Bloch vectors</div>
+                  <pre className="output code">{JSON.stringify(output.bloch_vectors, null, 2)}</pre>
+                </div>
+              </div>
+            )
           ) : (
-            <div className="small">No simulation run yet. Press <strong>Done</strong> to run.</div>
+            <div className="muted" style={{ textAlign: "center", marginTop: 12 }}>
+              Run a simulation to see results.
+            </div>
           )}
-        </div>
+        </section>
+
+        <section className="panel palette-panel">
+          <div className="panel-header">
+            <div className="title-sm">Gate Palette</div>
+            <div className="muted">Drag to the grid</div>
+          </div>
+          <GatePalette />
+        </section>
       </div>
     </div>
   );

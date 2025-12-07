@@ -142,3 +142,7 @@ def simulate(grid_spec: CircuitGrid):
 
     except Exception as e:
         return {"error": f"simulation_failed: {str(e)}"}
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)

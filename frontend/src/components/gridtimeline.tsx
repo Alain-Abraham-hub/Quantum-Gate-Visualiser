@@ -11,13 +11,7 @@ type GridTimelineProps = {
   setGrid: (g: GateCell[][]) => void;
 };
 
-export default function GridTimeline({
-  nQubits,
-  nCols,
-  grid,
-  setGrid,
-}: GridTimelineProps) {
-  // Must call preventDefault to allow drop
+export default function GridTimeline({ nQubits, nCols, grid, setGrid }: GridTimelineProps) {
   function allowDrop(e: React.DragEvent<HTMLDivElement>) {
     e.preventDefault();
   }
@@ -27,44 +21,48 @@ export default function GridTimeline({
     const gate = e.dataTransfer.getData("gate");
     if (!gate) return;
 
-    console.log(`Dropped gate ${gate} at row ${row}, col ${col}`); // Debug
-
-    // Create a new grid copy to update state
     const newGrid = grid.map((r, rIdx) =>
-      r.map((cell, cIdx) => {
-        if (rIdx === row && cIdx === col) return { gate };
-        return cell;
-      })
+      r.map((cell, cIdx) => (rIdx === row && cIdx === col ? { gate } : cell))
     );
 
     setGrid(newGrid);
   }
 
+  function clearCell(row: number, col: number) {
+    const newGrid = grid.map((r, rIdx) =>
+      r.map((cell, cIdx) => (rIdx === row && cIdx === col ? { gate: null } : cell))
+    );
+    setGrid(newGrid);
+  }
+
   return (
-    <div>
-      {grid.map((row, rowIndex) => (
-        <div key={rowIndex} style={{ display: "flex", gap: "5px", marginBottom: "5px" }}>
-          {row.map((cell, colIndex) => (
-            <div
-              key={colIndex}
-              onDragOver={allowDrop}
-              onDrop={(e) => handleDrop(e, rowIndex, colIndex)}
-              style={{
-                width: "60px",
-                height: "40px",
-                border: "1px solid black",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: cell.gate ? "#d1e7dd" : "#fff",
-                fontWeight: "bold",
-                userSelect: "none",
-                cursor: "pointer",
-              }}
-            >
-              {cell.gate || ""}
-            </div>
+    <div className="timeline">
+      <div className="timeline-header">
+        <div className="timeline-label">Qubits</div>
+        <div className="timeline-columns">
+          {Array.from({ length: nCols }).map((_, c) => (
+            <div key={c} className="col-label">t{c}</div>
           ))}
+        </div>
+      </div>
+
+      {grid.map((row, rowIndex) => (
+        <div key={rowIndex} className="timeline-row">
+          <div className="row-label">Q{rowIndex}</div>
+          <div className="row-cells">
+            {row.map((cell, colIndex) => (
+              <div
+                key={colIndex}
+                className={`cell ${cell.gate ? "filled" : ""}`}
+                onDragOver={allowDrop}
+                onDrop={(e) => handleDrop(e, rowIndex, colIndex)}
+                onDoubleClick={() => clearCell(rowIndex, colIndex)}
+                title="Drop a gate or double-click to clear"
+              >
+                {cell.gate || ""}
+              </div>
+            ))}
+          </div>
         </div>
       ))}
     </div>

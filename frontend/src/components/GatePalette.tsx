@@ -1,41 +1,30 @@
 import React from "react";
 
 const gates = [
-  { id: "H", label: "H" },
-  { id: "X", label: "X" },
-  { id: "Z", label: "Z" },
-  { id: "CNOT", label: "CNOT" },
-  { id: "RX", label: "RX" },
+  { id: "H", label: "Hadamard", tone: "gold" },
+  { id: "X", label: "Pauli-X", tone: "red" },
+  { id: "Z", label: "Pauli-Z", tone: "green" },
+  { id: "CNOT", label: "CNOT", tone: "purple" },
+  { id: "RX", label: "Rotation-X", tone: "blue" },
 ];
 
-type GatePaletteProps = {};
-
-export default function GatePalette({}: GatePaletteProps) {
-  // Called when dragging starts
+export default function GatePalette() {
   function onDragStart(e: React.DragEvent<HTMLDivElement>, gateId: string) {
     e.dataTransfer.setData("gate", gateId);
-    console.log("Dragging gate:", gateId); // Debug
   }
 
   return (
-    <div style={{ display: "flex", gap: "10px", marginBottom: "20px" }}>
+    <div className="palette-list">
       {gates.map((gate) => (
         <div
           key={gate.id}
           draggable
           onDragStart={(e) => onDragStart(e, gate.id)}
-          style={{
-            padding: "8px 12px",
-            border: "1px solid black",
-            borderRadius: "4px",
-            cursor: "grab",
-            backgroundColor: "#f0f0f0",
-            userSelect: "none",
-            textAlign: "center",
-            width: "50px",
-          }}
+          className={`gate-row gate-row-${gate.tone}`}
+          title="Drag to add this gate"
         >
-          {gate.label}
+          <div className="gate-icon">{gate.id.charAt(0)}</div>
+          <div className="gate-label">{gate.label}</div>
         </div>
       ))}
     </div>
